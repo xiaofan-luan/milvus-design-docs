@@ -66,8 +66,19 @@ Typed floating ARRAY elements, including scalar members of a StructArray,
 use the same equality and order. Membership ignores invalid elements and
 keeps the surrounding row's validity. A valid empty array and a null array
 are distinct. Duplicate NaN terms match once. `ARRAY_REMOVE` uses this
-equality too. An explicit JSON path `STRING_TO_DOUBLE` cast may create a
-numeric NaN at index build time. It does not change the original JSON text
+equality too. The planner validates integer array operands before folding
+logical expressions. A non-finite argument is invalid even when a parent
+`true or ...` expression could discard the comparison.
+
+The existing executor cannot compare a whole nested array with a nonempty
+array or perform array equality on an element-level nested subfield. These
+unsupported forms now fail during planning, including with finite inputs.
+For a whole nested array, `IN [[]]` still tests for length zero. Use a
+row subscript such as `s[0][tags] == [1, 2]` for inner array equality or
+`MATCH_ANY(s, array_contains($[tags], 1))` for element-level membership.
+
+An explicit JSON path `STRING_TO_DOUBLE` cast may create a numeric NaN at
+index build time. It does not change the original JSON text
 or the behavior of an uncast JSON path. When the selected numeric index
 uses this conversion, iterative filtering gathers the index's hit and
 validity bits at each requested row offset. Re-evaluating the raw text
